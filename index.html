@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="OpenHash — 중요도 기반 적응형 무결성 검증을 갖는 계층적 분산 원장 시스템" />
+  <title>OpenHash — Hierarchical Distributed Ledger Protocol</title>
+
+  <!-- Supabase uses custom font stack based on system fonts + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─── Supabase Design Tokens ─── */
+    :root {
+      /* Colors — Supabase light theme */
+      --bg-base:        #f8f8f8;     /* app shell bg */
+      --bg-100:         #ffffff;     /* panels, cards */
+      --bg-200:         #f0f0f0;     /* subtle backgrounds */
+      --bg-overlay:     rgba(255,255,255,0.9);
+      --border-base:    #e2e2e2;     /* standard borders */
+      --border-strong:  #cbcbcb;
+      --text-base:      #1a1a1a;     /* primary text */
+      --text-light:     #545454;     /* secondary */
+      --text-lighter:   #8c8c8c;     /* muted */
+      --brand:          #3ecf8e;     /* Supabase green */
+      --brand-hover:    #2dba7e;
+      --brand-btn-text: #1a1a1a;
+      --brand-light:    #dcfce7;
+      --destructive:    #ef4444;
+      --warn:           #f59e0b;
+      --link:           #1a1a1a;
+
+      /* Sidebar */
+      --sidebar-w:      56px;        /* icon-only */
+      --sidebar-bg:     #1c1c1c;     /* Supabase sidebar is dark */
+      --sidebar-icon:   #6b6b6b;
+      --sidebar-icon-active: #ffffff;
+      --sidebar-icon-hover:  #d0d0d0;
+      --sidebar-border: #2e2e2e;
+
+      /* Typography */
+      --font: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-size-xs:   11px;
+      --font-size-sm:   12px;
+      --font-size-base: 13px;
+      --font-size-md:   14px;
+      --font-size-lg:   16px;
+      --font-size-xl:   20px;
+      --font-size-2xl:  24px;
+      --font-size-3xl:  30px;
+      --font-size-4xl:  36px;
+
+      /* Spacing / Radius */
+      --radius-sm:  4px;
+      --radius-md:  6px;
+      --radius-lg:  8px;
+      --radius-xl:  12px;
+      --header-h:   48px;
+    }
+
+    /* ─── Reset ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font);
+      font-size: var(--font-size-base);
+      line-height: 1.5;
+      color: var(--text-base);
+      background: var(--bg-base);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* ═══════════════════════════════════════════
+       SIDEBAR — Supabase dark icon rail
+    ═══════════════════════════════════════════ */
+    .sidebar {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0;
+      z-index: 200;
+      gap: 0;
+    }
+
+    /* Logo at top */
+    .sidebar-logo {
+      width: 100%;
+      height: var(--header-h);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--sidebar-border);
+      flex-shrink: 0;
+    }
+    .sidebar-logo svg { width: 22px; height: 22px; }
+
+    /* Icon groups */
+    .sidebar-nav {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 0;
+      gap: 2px;
+    }
+    .sidebar-bottom {
+      width: 100%;
+      border-top: 1px solid var(--sidebar-border);
+      padding: 8px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    /* Individual icon button */
+    .si {
+      position: relative;
+      width: 100%;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--sidebar-icon);
+      transition: color .15s;
+      border: none;
+      background: none;
+      outline: none;
+    }
+    .si:hover { color: var(--sidebar-icon-hover); }
+    .si.active { color: var(--sidebar-icon-active); }
+    .si svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    /* Tooltip */
+    .si::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: calc(100% + 10px);
+      top: 50%;
+      transform: translateY(-50%);
+      background: #1c1c1c;
+      border: 1px solid #3a3a3a;
+      color: #f0f0f0;
+      font-size: var(--font-size-xs);
+      font-weight: 500;
+      white-space: nowrap;
+      padding: 4px 9px;
+      border-radius: var(--radius-md);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .12s;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .si:hover::after { opacity: 1; }
+
+    /* ═══════════════════════════════════════════
+       MAIN CONTENT AREA
+    ═══════════════════════════════════════════ */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Top header bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      height: var(--header-h);
+      background: var(--bg-100);
+      border-bottom: 1px solid var(--border-base);
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 12px;
+      z-index: 100;
+    }
+    .topbar-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--font-size-sm);
+      color: var(--text-lighter);
+    }
+    .topbar-breadcrumb .crumb-active {
+      color: var(--text-base);
+      font-weight: 500;
+    }
+    .topbar-breadcrumb svg { width: 12px; height: 12px; color: var(--text-lighter); }
+    .topbar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font);
+      font-size: var(--font-size-sm);
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+      white-space: nowrap;
+      line-height: 1.5;
+    }
+    .btn-default {
+      background: var(--bg-100);
+      border-color: var(--border-base);
+      color: var(--text-base);
+    }
+    .btn-default:hover { background: var(--bg-200); border-color: var(--border-strong); }
+    .btn-brand {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--brand-btn-text);
+      font-weight: 600;
+    }
+    .btn-brand:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-light);
+    }
+    .btn-ghost:hover { background: var(--bg-200); color: var(--text-base); }
+    .btn svg { width: 14px; height: 14px; }
+
+    /* Badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .badge-green  { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .badge-yellow { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+    .badge-gray   { background: var(--bg-200); color: var(--text-lighter); border: 1px solid var(--border-base); }
+
+    /* ─── Page content wrapper ─── */
+    .page {
+      flex: 1;
+      padding: 32px 40px;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Page header */
+    .page-header {
+      margin-bottom: 28px;
+    }
+    .page-header h1 {
+      font-size: var(--font-size-xl);
+      font-weight: 600;
+      color: var(--text-base);
+      margin-bottom: 4px;
+      letter-spacing: -0.3px;
+    }
+    .page-header p {
+      font-size: var(--font-size-md);
+      color: var(--text-light);
+    }
+
+    /* ═══════════════════════════════════════════
+       STATS ROW
+    ═══════════════════════════════════════════ */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+    }
+    .stat-label {
+      font-size: var(--font-size-xs);
+      color: var(--text-lighter);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: var(--font-size-2xl);
+      font-weight: 700;
+      color: var(--text-base);
+      letter-spacing: -0.5px;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .stat-sub {
+      font-size: var(--font-size-xs);
+      color: var(--text-lighter);
+    }
+    .stat-delta {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: var(--font-size-xs);
+      font-weight: 500;
+      color: #16a34a;
+    }
+
+    /* ═══════════════════════════════════════════
+       SECTION TITLE
+    ═══════════════════════════════════════════ */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .section-head h2 {
+      font-size: var(--font-size-md);
+      font-weight: 600;
+      color: var(--text-base);
+    }
+    .section-head p {
+      font-size: var(--font-size-sm);
+      color: var(--text-lighter);
+      margin-top: 2px;
+    }
+
+    /* ═══════════════════════════════════════════
+       TABLE — Supabase table style
+    ═══════════════════════════════════════════ */
+    .table-wrap {
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .table-toolbar {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-base);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .table-toolbar input {
+      flex: 1;
+      font-family: var(--font);
+      font-size: var(--font-size-sm);
+      color: var(--text-base);
+      background: transparent;
+      border: none;
+      outline: none;
+    }
+    .table-toolbar input::placeholder { color: var(--text-lighter); }
+    .table-toolbar svg { width: 14px; height: 14px; color: var(--text-lighter); flex-shrink: 0; }
+    .divider-v { width: 1px; height: 16px; background: var(--border-base); flex-shrink: 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--font-size-sm);
+    }
+    thead tr {
+      border-bottom: 1px solid var(--border-base);
+      background: var(--bg-base);
+    }
+    th {
+      padding: 8px 14px;
+      text-align: left;
+      font-size: var(--font-size-xs);
+      font-weight: 500;
+      color: var(--text-lighter);
+      white-space: nowrap;
+      user-select: none;
+    }
+    th .th-inner {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    th svg { width: 12px; height: 12px; }
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border-base);
+      font-size: var(--font-size-sm);
+      color: var(--text-base);
+      font-variant-numeric: tabular-nums;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg-base); }
+    .td-mono {
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 11.5px;
+      color: var(--text-light);
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .td-null {
+      color: var(--text-lighter);
+      font-style: italic;
+      font-size: 11px;
+    }
+    .td-check { width: 36px; padding: 0 10px; }
+    input[type=checkbox] {
+      width: 14px; height: 14px;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+    .th-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--brand-hover);
+      font-weight: 600;
+    }
+    .th-key svg { width: 12px; height: 12px; }
+
+    /* ═══════════════════════════════════════════
+       LAYER CARDS GRID
+    ═══════════════════════════════════════════ */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      transition: border-color .15s, box-shadow .15s;
+      cursor: default;
+    }
+    .card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .card-icon {
+      width: 30px; height: 30px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-200);
+    }
+    .card-icon svg { width: 16px; height: 16px; color: var(--text-light); }
+    .card-title {
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--text-base);
+      margin-bottom: 3px;
+    }
+    .card-desc {
+      font-size: var(--font-size-xs);
+      color: var(--text-lighter);
+      line-height: 1.5;
+    }
+    .card-num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-base);
+      letter-spacing: -0.5px;
+      margin-bottom: 2px;
+    }
+
+    /* ═══════════════════════════════════════════
+       MODULE CARDS (Features)
+    ═══════════════════════════════════════════ */
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .module-card {
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .module-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .module-badge {
+      display: inline-flex;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: 'SF Mono', monospace;
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-200);
+      color: var(--text-light);
+      border: 1px solid var(--border-base);
+      margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+    .module-title {
+      font-size: var(--font-size-md);
+      font-weight: 600;
+      color: var(--text-base);
+      margin-bottom: 6px;
+    }
+    .module-desc {
+      font-size: var(--font-size-sm);
+      color: var(--text-light);
+      line-height: 1.65;
+      word-break: keep-all;
+    }
+    .module-icon {
+      width: 32px; height: 32px;
+      border-radius: var(--radius-md);
+      background: var(--bg-200);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px;
+    }
+    .module-icon svg { width: 16px; height: 16px; color: var(--text-light); }
+
+    /* ═══════════════════════════════════════════
+       FLOW / PIPELINE
+    ═══════════════════════════════════════════ */
+    .pipeline {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+    .pipe-step {
+      flex: 1;
+      padding: 18px 16px;
+      border-right: 1px solid var(--border-base);
+      position: relative;
+    }
+    .pipe-step:last-child { border-right: none; }
+    .pipe-num {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-lighter);
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .pipe-title {
+      font-size: var(--font-size-sm);
+      font-weight: 600;
+      color: var(--text-base);
+      margin-bottom: 3px;
+    }
+    .pipe-sub {
+      font-size: var(--font-size-xs);
+      color: var(--text-lighter);
+    }
+    .pipe-arrow {
+      position: absolute;
+      right: -9px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px; height: 18px;
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1;
+    }
+    .pipe-arrow svg { width: 10px; height: 10px; color: var(--text-lighter); }
+
+    /* ═══════════════════════════════════════════
+       ALERT BANNER
+    ═══════════════════════════════════════════ */
+    .alert-bar {
+      background: #fffbeb;
+      border-bottom: 1px solid #fde68a;
+      padding: 8px 24px 8px calc(var(--sidebar-w) + 24px);
+      font-size: var(--font-size-sm);
+      color: #92400e;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 150;
+    }
+    .alert-bar svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .alert-bar a { text-decoration: underline; font-weight: 500; color: #92400e; }
+
+    /* push content below alert */
+    .alert-offset { padding-top: 36px; }
+
+    /* ═══════════════════════════════════════════
+       PAPER CARD
+    ═══════════════════════════════════════════ */
+    .paper-section {
+      background: var(--bg-100);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 28px;
+    }
+    .paper-file-icon {
+      width: 44px; height: 44px;
+      background: var(--bg-200);
+      border: 1px solid var(--border-base);
+      border-radius: var(--radius-lg);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .paper-file-icon svg { width: 20px; height: 20px; color: var(--text-light); }
+    .paper-body h3 {
+      font-size: var(--font-size-md);
+      font-weight: 600;
+      color: var(--text-base);
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+    .paper-body p {
+      font-size: var(--font-size-sm);
+      color: var(--text-light);
+      margin-bottom: 14px;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+    .paper-tags {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-bottom: 14px;
+    }
+    .paper-actions { display: flex; gap: 8px; }
+
+    /* ═══════════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════════ */
+    .page-footer {
+      border-top: 1px solid var(--border-base);
+      padding: 20px 40px;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--font-size-xs);
+      color: var(--text-lighter);
+    }
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text-light);
+    }
+    .footer-links {
+      display: flex;
+      gap: 16px;
+    }
+    .footer-links a:hover { color: var(--text-base); }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 960px) {
+      .cards-grid { grid-template-columns: repeat(3, 1fr); }
+      .modules-grid { grid-template-columns: repeat(2, 1fr); }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .page { padding: 20px 16px; }
+      .cards-grid { grid-template-columns: 1fr 1fr; }
+      .modules-grid { grid-template-columns: 1fr; }
+      .pipeline { flex-direction: column; }
+      .pipe-step { border-right: none; border-bottom: 1px solid var(--border-base); }
+      .pipe-step:last-child { border-bottom: none; }
+      .pipe-arrow { display: none; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      .paper-section { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════ ALERT BAR ═══════ -->
+  <div class="alert-bar">
+    <!-- warning icon -->
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    OpenHash 프로젝트는 현재 연구 단계입니다 · SCI 저널 투고 준비 중
+    <a href="#paper">논문 초안 보기</a>
+  </div>
+
+  <!-- ═══════ SIDEBAR ═══════ -->
+  <aside class="sidebar alert-offset">
+    <!-- Logo -->
+    <div class="sidebar-logo">
+      <svg viewBox="0 0 24 24" fill="none">
+        <rect x="3" y="3" width="18" height="18" rx="3" fill="#3ecf8e"/>
+        <path d="M7 12h4l2-4 2 8 2-4h2" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="si active" data-tip="개요" onclick="showSection('overview')">
+        <!-- home -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      </button>
+      <button class="si" data-tip="계층 구조" onclick="showSection('layers')">
+        <!-- layers -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      </button>
+      <button class="si" data-tip="핵심 모듈" onclick="showSection('modules')">
+        <!-- cpu/chip -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+      </button>
+      <button class="si" data-tip="처리 흐름" onclick="showSection('flow')">
+        <!-- git-branch -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+      </button>
+      <button class="si" data-tip="논문" onclick="showSection('paper')">
+        <!-- file-text -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <a class="si" data-tip="GitHub" href="https://github.com/nounweb/openhash" target="_blank">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.37.6.1.82-.26.82-.58l-.01-2.03c-3.34.72-4.04-1.6-4.04-1.6-.55-1.4-1.34-1.77-1.34-1.77-1.08-.74.08-.73.08-.73 1.2.08 1.83 1.23 1.83 1.23 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02.005 2.04.14 3 .4 2.28-1.55 3.29-1.23 3.29-1.23.65 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.81 1.1.81 2.22l-.01 3.29c0 .32.22.7.83.58C20.56 21.79 24 17.3 24 12c0-6.63-5.37-12-12-12z"/></svg>
+      </a>
+      <button class="si" data-tip="설정">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ═══════ MAIN ═══════ -->
+  <div class="main alert-offset">
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <div class="topbar-breadcrumb">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span>openhash.kr</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        <span class="crumb-active" id="breadcrumb-label">개요</span>
+      </div>
+      <div class="topbar-right">
+        <span class="badge badge-yellow">연구 진행 중</span>
+        <a href="https://github.com/nounweb/openhash" class="btn btn-default" target="_blank">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.37.6.1.82-.26.82-.58l-.01-2.03c-3.34.72-4.04-1.6-4.04-1.6-.55-1.4-1.34-1.77-1.34-1.77-1.08-.74.08-.73.08-.73 1.2.08 1.83 1.23 1.83 1.23 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02.005 2.04.14 3 .4 2.28-1.55 3.29-1.23 3.29-1.23.65 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.81 1.1.81 2.22l-.01 3.29c0 .32.22.7.83.58C20.56 21.79 24 17.3 24 12c0-6.63-5.37-12-12-12z"/></svg>
+          GitHub
+        </a>
+        <a href="#paper" class="btn btn-brand" onclick="showSection('paper')">논문 보기</a>
+      </div>
+    </div>
+
+    <!-- ─── SECTIONS ─── -->
+
+    <!-- OVERVIEW -->
+    <div class="page" id="section-overview">
+      <div class="page-header">
+        <h1>OpenHash</h1>
+        <p>중요도 기반 적응형 무결성 검증을 갖는 감사 가능한 계층적 분산 원장 시스템</p>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">최대 처리량 (단일 노드)</div>
+          <div class="stat-value">4,399</div>
+          <div class="stat-sub">TPS · CV = 1.0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">E2E 평균 레이턴시</div>
+          <div class="stat-value">0.228<span style="font-size:16px;font-weight:500;color:var(--text-light)">ms</span></div>
+          <div class="stat-sub">단일 머신 IPC 기준</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">계층 수</div>
+          <div class="stat-value">5</div>
+          <div class="stat-sub">물리적 공간 계층 구조</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">χ² 검정 p-value</div>
+          <div class="stat-value">&gt;0.99</div>
+          <div class="stat-sub">10,000,000회 PLSM 균일성</div>
+        </div>
+      </div>
+
+      <!-- Overview table-style list -->
+      <div class="section-head">
+        <div>
+          <h2>시스템 구성 요소</h2>
+          <p>5개 핵심 모듈과 3가지 검증 모드로 구성된 통합 프로토콜</p>
+        </div>
+        <button class="btn btn-default" onclick="showSection('modules')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          모든 모듈 보기
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" placeholder="모듈 또는 기능 검색…" />
+          <div class="divider-v"></div>
+          <span class="badge badge-gray">5 모듈</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th class="td-check"><input type="checkbox" /></th>
+              <th><div class="th-inner">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+                모듈
+              </div></th>
+              <th>전체 명칭</th>
+              <th>핵심 기능</th>
+              <th>상태</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-check"><input type="checkbox"/></td>
+              <td><span class="module-badge">PLSM</span></td>
+              <td class="td-mono">Probabilistic Layer Selection Module</td>
+              <td style="color:var(--text-light);font-size:12px">이중 SHA-256 재해싱 · mod 1,000 계층 결정</td>
+              <td><span class="badge badge-green">완성</span></td>
+            </tr>
+            <tr>
+              <td class="td-check"><input type="checkbox"/></td>
+              <td><span class="module-badge">BIVM</span></td>
+              <td class="td-mono">Balance Invariant Verification Module</td>
+              <td style="color:var(--text-light);font-size:12px">Σδ_k=0 집합 불변성 · BMI 병렬 검증</td>
+              <td><span class="badge badge-green">완성</span></td>
+            </tr>
+            <tr>
+              <td class="td-check"><input type="checkbox"/></td>
+              <td><span class="module-badge">ILMV</span></td>
+              <td class="td-mono">Inter-Layer Mutual Verification</td>
+              <td style="color:var(--text-light);font-size:12px">6항목 하향 감사 · 6임계값 상향 모니터링</td>
+              <td><span class="badge badge-green">완성</span></td>
+            </tr>
+            <tr>
+              <td class="td-check"><input type="checkbox"/></td>
+              <td><span class="module-badge">LPBFT</span></td>
+              <td class="td-mono">Lightweight PBFT (Emergency only)</td>
+              <td style="color:var(--text-light);font-size:12px">5가지 비상 조건 한정 합의</td>
+              <td><span class="badge badge-yellow">검증 중</span></td>
+            </tr>
+            <tr>
+              <td class="td-check"><input type="checkbox"/></td>
+              <td><span class="module-badge">IAIV</span></td>
+              <td class="td-mono">Importance-Adaptive Integrity Verification</td>
+              <td style="color:var(--text-light);font-size:12px">경량 / 표준 / 강화 모드 자동 선택</td>
+              <td><span class="badge badge-green">완성</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Processing flow -->
+      <div class="section-head" style="margin-top:4px;">
+        <div><h2>거래 처리 흐름</h2></div>
+        <button class="btn btn-ghost btn-sm" onclick="showSection('flow')">자세히 →</button>
+      </div>
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="pipe-num">01</div>
+          <div class="pipe-title">거래 수신</div>
+          <div class="pipe-sub">엣지 노드</div>
+          <div class="pipe-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">02</div>
+          <div class="pipe-title">중요도 평가</div>
+          <div class="pipe-sub">점수 산정</div>
+          <div class="pipe-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">03</div>
+          <div class="pipe-title">계층 선택</div>
+          <div class="pipe-sub">PLSM</div>
+          <div class="pipe-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">04</div>
+          <div class="pipe-title">무결성 검증</div>
+          <div class="pipe-sub">BIVM + ILMV</div>
+          <div class="pipe-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">05</div>
+          <div class="pipe-title">원장 기록</div>
+          <div class="pipe-sub">불변 저장</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LAYERS -->
+    <div class="page" id="section-layers" style="display:none">
+      <div class="page-header">
+        <h1>5계층 분산 노드 네트워크</h1>
+        <p>물리적 공간의 계층 구조를 신뢰 기반으로 활용합니다. 이중 SHA-256 해싱으로 결정론적 계층 할당.</p>
+      </div>
+
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </div>
+            <span class="badge badge-gray">L1</span>
+          </div>
+          <div class="card-num">1%</div>
+          <div class="card-title">글로벌 루트</div>
+          <div class="card-desc">최상위 감사 노드. 전 세계적 일관성 및 최종 감사 보장.</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="3 11 12 2 21 11 21 22 3 22"/></svg>
+            </div>
+            <span class="badge badge-gray">L2</span>
+          </div>
+          <div class="card-num">4%</div>
+          <div class="card-title">대륙·국가</div>
+          <div class="card-desc">지역별 규제 준수 및 집계 처리. 100% L1 스트리밍 감사.</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+            </div>
+            <span class="badge badge-gray">L3</span>
+          </div>
+          <div class="card-num">15%</div>
+          <div class="card-title">도시·지역</div>
+          <div class="card-desc">중간 집계 노드. 표준 모드 거래 우선 처리.</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </div>
+            <span class="badge badge-gray">L4</span>
+          </div>
+          <div class="card-num">30%</div>
+          <div class="card-title">구역·기관</div>
+          <div class="card-desc">기관 단위 거래 기록 및 검증. ILMV 이상 탐지.</div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </div>
+            <span class="badge badge-gray">L5</span>
+          </div>
+          <div class="card-num">50%</div>
+          <div class="card-title">엣지 디바이스</div>
+          <div class="card-desc">최일선 경량 거래 처리 노드. 경량 모드 적용.</div>
+        </div>
+      </div>
+
+      <!-- Layer detail table -->
+      <div class="section-head">
+        <h2>계층별 상세 사양</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>계층</th>
+              <th>명칭</th>
+              <th>분포 비율</th>
+              <th>주요 역할</th>
+              <th>검증 모드</th>
+              <th>ILMV 방향</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="module-badge">L1</span></td>
+              <td>글로벌 루트</td>
+              <td class="td-mono">1%</td>
+              <td style="font-size:12px;color:var(--text-light)">최종 감사, 전역 일관성</td>
+              <td><span class="badge badge-green">강화</span></td>
+              <td style="font-size:12px;color:var(--text-lighter)">하향 감사만</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">L2</span></td>
+              <td>대륙·국가</td>
+              <td class="td-mono">4%</td>
+              <td style="font-size:12px;color:var(--text-light)">규제 준수, 집계</td>
+              <td><span class="badge badge-green">강화</span></td>
+              <td style="font-size:12px;color:var(--text-lighter)">양방향</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">L3</span></td>
+              <td>도시·지역</td>
+              <td class="td-mono">15%</td>
+              <td style="font-size:12px;color:var(--text-light)">중간 집계, 표준 처리</td>
+              <td><span class="badge badge-gray">표준</span></td>
+              <td style="font-size:12px;color:var(--text-lighter)">양방향</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">L4</span></td>
+              <td>구역·기관</td>
+              <td class="td-mono">30%</td>
+              <td style="font-size:12px;color:var(--text-light)">기관 거래, ILMV 탐지</td>
+              <td><span class="badge badge-gray">표준</span></td>
+              <td style="font-size:12px;color:var(--text-lighter)">양방향</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">L5</span></td>
+              <td>엣지 디바이스</td>
+              <td class="td-mono">50%</td>
+              <td style="font-size:12px;color:var(--text-light)">경량 거래, 최일선</td>
+              <td><span class="badge badge-yellow">경량</span></td>
+              <td style="font-size:12px;color:var(--text-lighter)">상향 모니터링만</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MODULES -->
+    <div class="page" id="section-modules" style="display:none">
+      <div class="page-header">
+        <h1>핵심 모듈</h1>
+        <p>합의 없이 실시간 무결성 검증을 수행하는 5개 독립 모듈</p>
+      </div>
+
+      <div class="modules-grid">
+        <div class="module-card">
+          <div class="module-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div class="module-badge">PLSM</div>
+          <div class="module-title">확률적 계층 선택 모듈</div>
+          <div class="module-desc">이중 SHA-256 재해싱 후 mod 1,000 연산으로 합의 없이 거래별 기록 계층을 결정합니다. 10,000,000회 호출 χ² 검정 결과 p &gt; 0.99로 균일 분포 확인.</div>
+        </div>
+        <div class="module-card">
+          <div class="module-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div class="module-badge">BIVM</div>
+          <div class="module-title">잔액 불변성 검증 모듈</div>
+          <div class="module-desc">집합 잔액 불변성(Σδ_k = 0)과 잔액 매핑 무결성(BMI)을 병렬 검증합니다. 총량 보존을 우회하는 내부 위변조까지 탐지하는 신규 메커니즘.</div>
+        </div>
+        <div class="module-card">
+          <div class="module-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+          </div>
+          <div class="module-badge">ILMV</div>
+          <div class="module-title">양방향 상호 계층 검증</div>
+          <div class="module-desc">6개 항목 하향 감사와 6개 임계값 상향 모니터링을 결합한 합의 없는 실시간 검증 프레임워크. L2→L1 100% 스트리밍 감사 수행.</div>
+        </div>
+        <div class="module-card">
+          <div class="module-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+          <div class="module-badge">LPBFT</div>
+          <div class="module-title">긴급 경량 PBFT</div>
+          <div class="module-desc">5가지 비상 조건에서만 발동되는 선택적 합의 메커니즘. 정상 운영 중에는 완전히 비활성화되어 오버헤드를 최소화합니다.</div>
+        </div>
+        <div class="module-card">
+          <div class="module-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+          </div>
+          <div class="module-badge">IAIV</div>
+          <div class="module-title">중요도 기반 적응형 검증</div>
+          <div class="module-desc">거래 중요도 점수에 따라 경량·표준·강화 모드를 자동 선택합니다. 고중요도 거래에는 zk-SNARKs 및 TEE를 추가 적용.</div>
+        </div>
+        <div class="module-card">
+          <div class="module-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </div>
+          <div class="module-badge">DAO</div>
+          <div class="module-title">DAO 거버넌스</div>
+          <div class="module-desc">형식 명세 기반 분산 자율 조직 거버넌스. 선출 함수 및 공정성 정의를 포함한 온체인 의사결정 메커니즘 (부록 D).</div>
+        </div>
+      </div>
+
+      <!-- Verification modes -->
+      <div class="section-head"><h2>검증 모드 비교</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>모드</th>
+              <th>적용 대상</th>
+              <th>검증 구성</th>
+              <th>추가 보안</th>
+              <th>처리 오버헤드</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-green">경량</span></td>
+              <td style="font-size:12px;color:var(--text-light)">소액·저위험 거래</td>
+              <td class="td-mono">BIVM only</td>
+              <td class="td-null">없음</td>
+              <td><span class="badge badge-gray">최소</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-gray">표준</span></td>
+              <td style="font-size:12px;color:var(--text-light)">일반 거래</td>
+              <td class="td-mono">BIVM + ILMV</td>
+              <td class="td-null">없음</td>
+              <td><span class="badge badge-gray">보통</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">강화</span></td>
+              <td style="font-size:12px;color:var(--text-light)">고액·고위험 거래</td>
+              <td class="td-mono">BIVM + ILMV + LPBFT</td>
+              <td style="font-size:12px;color:var(--text-light)">zk-SNARKs, TEE, Staking/Slashing</td>
+              <td><span class="badge badge-yellow">높음</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- FLOW -->
+    <div class="page" id="section-flow" style="display:none">
+      <div class="page-header">
+        <h1>처리 흐름</h1>
+        <p>거래 수신부터 원장 기록까지의 단계별 처리 과정</p>
+      </div>
+
+      <div class="section-head"><h2>거래 처리 파이프라인</h2></div>
+      <div class="pipeline" style="flex-direction:column;border-radius:var(--radius-lg);">
+        <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--border-base);display:flex;gap:16px;align-items:center;padding:20px 24px;">
+          <div style="width:32px;height:32px;border-radius:50%;background:var(--bg-200);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700;color:var(--text-lighter)">01</div>
+          <div style="flex:1">
+            <div class="pipe-title">거래 수신</div>
+            <div class="pipe-sub">엣지 노드(L5)에서 거래를 수신하고 기본 형식 검증 수행</div>
+          </div>
+          <span class="badge badge-gray">L5 엣지</span>
+        </div>
+        <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--border-base);display:flex;gap:16px;align-items:center;padding:20px 24px;">
+          <div style="width:32px;height:32px;border-radius:50%;background:var(--bg-200);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700;color:var(--text-lighter)">02</div>
+          <div style="flex:1">
+            <div class="pipe-title">중요도 점수 산정</div>
+            <div class="pipe-sub">거래 금액, 당사자 신뢰도, 이력 등을 기반으로 중요도 점수 계산 → 경량/표준/강화 모드 결정</div>
+          </div>
+          <span class="badge badge-gray">IAIV</span>
+        </div>
+        <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--border-base);display:flex;gap:16px;align-items:center;padding:20px 24px;">
+          <div style="width:32px;height:32px;border-radius:50%;background:var(--bg-200);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700;color:var(--text-lighter)">03</div>
+          <div style="flex:1">
+            <div class="pipe-title">확률적 계층 선택</div>
+            <div class="pipe-sub">SHA-256(SHA-256(TX_ID)) mod 1,000 → 분포표 조회 → 기록 계층(L1~L5) 결정. 합의 불필요.</div>
+          </div>
+          <span class="badge badge-gray">PLSM</span>
+        </div>
+        <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--border-base);display:flex;gap:16px;align-items:center;padding:20px 24px;">
+          <div style="width:32px;height:32px;border-radius:50%;background:var(--bg-200);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700;color:var(--text-lighter)">04</div>
+          <div style="flex:1">
+            <div class="pipe-title">무결성 검증 (병렬)</div>
+            <div class="pipe-sub">BIVM: Σδ_k=0 집합 불변성 + BMI 병렬 검증 · ILMV: 하향 감사 + 상향 모니터링 동시 실행</div>
+          </div>
+          <span class="badge badge-gray">BIVM + ILMV</span>
+        </div>
+        <div class="pipe-step" style="border-right:none;display:flex;gap:16px;align-items:center;padding:20px 24px;">
+          <div style="width:32px;height:32px;border-radius:50%;background:#dcfce7;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:700;color:#166534">05</div>
+          <div style="flex:1">
+            <div class="pipe-title">원장 기록</div>
+            <div class="pipe-sub">해당 계층 노드에 불변 기록 저장. 상위 계층 ILMV 스트리밍 감사 개시.</div>
+          </div>
+          <span class="badge badge-green">완료</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAPER -->
+    <div class="page" id="section-paper" style="display:none">
+      <div class="page-header">
+        <h1>연구 논문</h1>
+        <p>OpenHash의 설계 원리, 형식 증명, 성능 검증 결과를 담은 학술 논문</p>
+      </div>
+
+      <div class="paper-section">
+        <div class="paper-file-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        </div>
+        <div class="paper-body">
+          <h3>OpenHash: Importance-Based Adaptive Integrity Verification with Probabilistic Hierarchical Layer Selection and Bidirectional Inter-Layer Verification for Auditable Hierarchical Distributed Ledger Systems</h3>
+          <p>도영민 (Young-Min Do) · AI City Inc., 제주특별자치도, 대한민국 · 2026년 3월 (초안 v2.2)</p>
+          <div class="paper-tags">
+            <span class="badge badge-gray">초안 v2.2</span>
+            <span class="badge badge-gray">Regular Article</span>
+            <span class="badge badge-yellow">IEEE TIFS 검토 중</span>
+            <span class="badge badge-gray">ACM TOPS</span>
+            <span class="badge badge-gray">FGCS (Elsevier)</span>
+          </div>
+          <div class="paper-actions">
+            <a href="https://github.com/nounweb/openhash" class="btn btn-brand" target="_blank">
+              <svg viewBox="0 0 24 24" fill="currentColor" style="width:14px;height:14px"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.2 11.37.6.1.82-.26.82-.58l-.01-2.03c-3.34.72-4.04-1.6-4.04-1.6-.55-1.4-1.34-1.77-1.34-1.77-1.08-.74.08-.73.08-.73 1.2.08 1.83 1.23 1.83 1.23 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 3-.4c1.02.005 2.04.14 3 .4 2.28-1.55 3.29-1.23 3.29-1.23.65 1.66.24 2.88.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.81 1.1.81 2.22l-.01 3.29c0 .32.22.7.83.58C20.56 21.79 24 17.3 24 12c0-6.63-5.37-12-12-12z"/></svg>
+              GitHub에서 보기
+            </a>
+            <button class="btn btn-default">초록 읽기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Keywords -->
+      <div class="section-head"><h2>키워드</h2></div>
+      <div class="table-wrap" style="padding:18px 20px;display:flex;flex-wrap:wrap;gap:8px;">
+        <span class="badge badge-gray">분산원장 (DLT)</span>
+        <span class="badge badge-gray">계층적 합의</span>
+        <span class="badge badge-gray">무결성 검증</span>
+        <span class="badge badge-gray">확률적 부하 분산</span>
+        <span class="badge badge-gray">양방향 감사</span>
+        <span class="badge badge-gray">중요도 기반 검증</span>
+        <span class="badge badge-gray">영지식 증명 (zk-SNARKs)</span>
+        <span class="badge badge-gray">신뢰 실행 환경 (TEE)</span>
+        <span class="badge badge-gray">PBFT</span>
+        <span class="badge badge-gray">DAO 거버넌스</span>
+      </div>
+
+      <!-- Contributions -->
+      <div class="section-head" style="margin-top:24px"><h2>주요 기여</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>기여 항목</th>
+              <th>설명</th>
+              <th>검증 방법</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="module-badge">C1 PLSM</span></td>
+              <td style="font-size:12px;color:var(--text-light)">합의 없는 확률적 부하 분산 알고리즘</td>
+              <td style="font-size:12px;color:var(--text-lighter)">χ² 검정 p &gt; 0.99 (n=10M)</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">C2 BIVM</span></td>
+              <td style="font-size:12px;color:var(--text-light)">집합 불변성 + BMI 병렬 이중 지불 탐지</td>
+              <td style="font-size:12px;color:var(--text-lighter)">형식 증명 (부록 A)</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">C3 ILMV</span></td>
+              <td style="font-size:12px;color:var(--text-light)">6+6 항목 양방향 계층 검증 프레임워크</td>
+              <td style="font-size:12px;color:var(--text-lighter)">절제 실험 (§6.6.3)</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">C4 LPBFT</span></td>
+              <td style="font-size:12px;color:var(--text-light)">5조건 한정 비상 합의 메커니즘</td>
+              <td style="font-size:12px;color:var(--text-lighter)">TLA⁺ 검증 로드맵 (§7.2)</td>
+            </tr>
+            <tr>
+              <td><span class="module-badge">C5 IAIV</span></td>
+              <td style="font-size:12px;color:var(--text-light)">3단계 적응형 검증 모드 자동 선택</td>
+              <td style="font-size:12px;color:var(--text-lighter)">성능 실험 (§6)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+
+  <!-- FOOTER -->
+  <footer class="page-footer">
+    <div class="footer-brand">
+      <svg viewBox="0 0 20 20" fill="none" style="width:18px;height:18px">
+        <rect width="20" height="20" rx="4" fill="#3ecf8e"/>
+        <path d="M4 10h4l2-4 2 8 2-4h2" stroke="#1a1a1a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      openhash.kr
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/nounweb/openhash" target="_blank">GitHub</a>
+      <a href="#">개요</a>
+      <a href="#">계층 구조</a>
+      <a href="#">논문</a>
+    </div>
+    <span>© 2026 AI City Inc.</span>
+  </footer>
+
+  <script>
+    const sections = ['overview', 'layers', 'modules', 'flow', 'paper'];
+    const labels = { overview:'개요', layers:'계층 구조', modules:'핵심 모듈', flow:'처리 흐름', paper:'논문' };
+
+    function showSection(id) {
+      sections.forEach(s => {
+        document.getElementById('section-' + s).style.display = (s === id) ? '' : 'none';
+      });
+      document.getElementById('breadcrumb-label').textContent = labels[id] || id;
+
+      // Update sidebar active state
+      document.querySelectorAll('.si').forEach((btn, i) => {
+        btn.classList.remove('active');
+      });
+      const navBtns = document.querySelectorAll('.sidebar-nav .si');
+      const idx = sections.indexOf(id);
+      if (idx >= 0 && navBtns[idx]) navBtns[idx].classList.add('active');
+    }
+  </script>
+</body>
+</html>
+HTMLEOF
